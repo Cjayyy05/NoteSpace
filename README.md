@@ -238,7 +238,7 @@ Because NoteSpace is designed as a frictionless public assessment demo without u
 - **Per-IP Rate Limiting**: Zero-dependency in-memory limiter on `/api/notes` (`120` total requests/min and `30` write mutations/min per IP, returning `429 RATE_LIMIT_EXCEEDED` with `Retry-After` and `X-RateLimit-*` headers). `/api/health` is exempt so platform health checks are never throttled, and the in-memory store is size-bounded and periodically pruned.
 - **Storage & Payload Bounds**: Enforces a configurable `MAX_NOTES` cap (`200` notes by default, returning `403 NOTE_LIMIT_REACHED`), `256kb` JSON request body limit, `200`-character title cap, `100,000`-character content cap, and parameterized SQLite prepared statements.
 - **Security Headers & CSP**: Disables `x-powered-by` and sends `Content-Security-Policy` (with `script-src 'self'` enabled by moving theme initialization to `client/public/theme-init.js`), `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`, `Permissions-Policy`, `Cross-Origin-Opener-Policy: same-origin`, and conditional `Strict-Transport-Security` over HTTPS.
-- **Container & Shutdown Hygiene**: Runs as non-root `USER node`, includes a built-in Docker `HEALTHCHECK` against `/api/health` (verifying SQLite connectivity), enforces production HTTP timeouts, and checkpoints the SQLite WAL (`PRAGMA wal_checkpoint(TRUNCATE)`) on graceful `SIGTERM`/`SIGINT` shutdown.
+- **Container & Shutdown Hygiene**: Runs as non-root `USER node` (UID `1000`) in local Docker / Docker Compose (while Railway uses `RAILWAY_RUN_UID=0` as a runtime workaround for its root-mounted volume), includes a built-in Docker `HEALTHCHECK` against `/api/health` (verifying SQLite connectivity), enforces production HTTP timeouts, and checkpoints the SQLite WAL (`PRAGMA wal_checkpoint(TRUNCATE)`) on graceful `SIGTERM`/`SIGINT` shutdown.
 
 ## Deploying on Railway (Production Setup)
 
@@ -252,18 +252,19 @@ NoteSpace is deployed on **Railway** directly from the public GitHub repository 
    - `NODE_ENV=production`
    - `DB_PATH=/app/data/notespace.sqlite`
    - `TRUST_PROXY=1` (enables accurate client IP rate limiting and HTTPS `HSTS` behind Railway's reverse proxy)
-   - `RAILWAY_RUN_UID=0` (required for volume write permissions — see below)
-4. **Networking & Healthcheck**: Generate a public HTTPS domain targeting port `3001` and set the Healthcheck Path to `/api/health`.
-5. **Budget Safeguard**: Configure a Workspace Usage / Spending Limit in Railway Billing Settings (or rely on Trial credit caps).
+   - `RAILWAY_RUN_UID=0` (runtime workaround for Railway volume permissions — see below)
+4. **Networking & Healthcheck**: Generate a public HTTPS domain targeting Railway's default port `8080` (`server/src/index.js` automatically binds to `process.env.PORT || 3001`, so it honors Railway's injected port `8080` while keeping `3001` as the local Docker default) and set the Healthcheck Path to `/api/health`.
 
 ### SQLite Volume Permission Issue & Resolution
 
 - **Issue**: The existing `Dockerfile` switches to non-root `USER node` (UID `1000`) for container hardening, whereas Railway mounts persistent volumes owned by `root` (UID `0`). Without adjustment, the container cannot create or write `/app/data/notespace.sqlite` inside the mounted volume.
-- **Resolution**: Setting `RAILWAY_RUN_UID=0` in the Railway service's environment variables allows the runtime process to write to the root-mounted `/app/data` volume while keeping the existing `Dockerfile` unmodified for standard non-root local Docker and Docker Compose deployments.
+- **Resolution & Local vs. Railway Distinction**:
+  - **Local Docker / Docker Compose**: Runs strictly as non-root `USER node` (UID `1000`), writing to `/app/data` via the pre-chowned directory and named Docker volume.
+  - **Railway Production Workaround**: Sets `RAILWAY_RUN_UID=0` in Railway's service environment variables so the container runs as UID `0` at runtime and can write to Railway's root-mounted `/app/data` volume without modifying the `Dockerfile`.
 
 ### Division of Work (Deployment & Verification)
 
-- **Manual (Developer)**: Authorized the Railway GitHub App exclusively for the `NoteSpace` repository, configured the Railway service, persistent volume (`/app/data`), environment variables, HTTPS domain, and spending limit manually through the Railway dashboard, and manually verified live end-to-end functionality and SQLite note persistence across a redeployment.
+- **Manual (Developer)**: Authorized the Railway GitHub App exclusively for the `NoteSpace` repository, configured the Railway service, persistent volume (`/app/data`), environment variables, and HTTPS domain (port `8080`) manually through the Railway dashboard, and manually verified live end-to-end functionality and SQLite note persistence across a redeployment.
 - **AI-Assisted**: Audited the codebase to ensure no local databases or credentials were tracked, initialized and published the public GitHub repository, identified the Railway non-root volume permission constraint, provided the Railway configuration guide, ran the local automated test suite, and updated documentation.
 
 ## Testing & Verification
@@ -288,29 +289,32 @@ All automated tests run against isolated in-memory (`:memory:`) or temporary SQL
 - **Single-Instance SQLite**: Because SQLite writes to an attached block volume, the service must run as a single replica rather than horizontally scaled instances.
 - **In-Memory Rate Limiter**: Per-IP rate-limit counters are stored in process memory and reset whenever the container restarts or redeploys.
 - **Plain-Text Scope**: Notes are intentionally plain text only (no Markdown preview, rich-text formatting, file attachments, or nested folders).
-- **Railway Runtime UID**: On Railway, `RAILWAY_RUN_UID=0` is used to write to the root-mounted `/app/data` volume without changing the `Dockerfile` (local Docker / Docker Compose runs as non-root `USER node`).
+- **Railway Runtime UID Workaround**: Local Docker / Docker Compose runs as non-root `USER node`, whereas the Railway deployment sets `RAILWAY_RUN_UID=0` as a root runtime workaround to write to Railway's root-mounted `/app/data` volume without modifying the `Dockerfile`.
 
 ## Development Process
 
-NoteSpace was built iteratively with AI assistance paired with manual design review, manual testing, and manual production deployment (detailed phase logs are in [`DEV_NOTES.md`](./DEV_NOTES.md)). Below are three genuine examples from our development workflow:
+NoteSpace was built iteratively with AI assistance paired with manual design review, manual testing, and manual production deployment (detailed phase logs are in [`DEV_NOTES.md`](./DEV_NOTES.md)). Below are three genuine examples from our development conversations:
 
 ### 1. Paper-Inspired Visual Design & Tactile Animations
 
-- **Prompt**: Requested transforming the initial generic slate/indigo CRUD layout into a calm, paper-inspired editorial workspace with Light and Dark modes, monochrome NoteSpace branding and SVG favicon, a collapsible sidebar, and tactile paper animations (fresh sheet slide-in on note creation, animated confirmation dialog and paper-tearing exit on deletion) with full reduced-motion support.
+- **Actual Prompt**:
+  > "I've tried the application and like the split-pane layout, but the interface feels a little plain and generic. Use the Impeccable design skill to refine the existing interface. [...] Make the sidebar collapsible with a smooth transition. Replace the existing top-left icon with the attached monochrome logo. Remove the \"Personal Workspace\" wording and keep only the NoteSpace name. [...] Add light and dark mode. When creating a note, animate it like a fresh sheet of paper sliding into the workspace. When deleting a note, show an animated confirmation pop-up. Once confirmed and successfully deleted, use a paper-tearing or crumpling animation. [...] I want NoteSpace to have a minimal, premium, paper-inspired identity rather than looking like a generic CRUD application. Keep the animations natural and responsive without making the application feel slow. Respect reduced-motion preferences and make sure the design works well on desktop and mobile."
 - **AI Output**: Created an OKLCH Light ("warm archival paper") and Dark ("obsidian folio") palette in `client/src/style.css`, paired `Newsreader`, `Plus Jakarta Sans`, and `JetBrains Mono`, and implemented `BrandLogo.vue`, `PaperButton.vue`, `ThemeToggle.vue`, `PaperTearEffect.vue`, `client/src/styles/animations.css`, and a `prefers-reduced-motion` guard in `useNotes.js`.
 - **Modifications & Verification**: Browser verification caught two issues: (1) a stale Vite CSS graph after installing `tw-animate-css` (resolved by restarting the dev server and confirming live compiled keyframes/tokens), and (2) `PaperButton`'s internal `inline-flex` overriding `hidden` / `md:hidden` on mobile `390×844` (fixed by wrapping responsive-only controls in explicit visibility containers in `AppSidebar.vue` and `NoteEditor.vue`). Re-verified on desktop (`1280×800`) and mobile (`390×844`) in Light and Dark modes with zero console errors or horizontal overflow.
 - **Reasoning**: Delivered a distinctive, tactile writing interface without introducing heavy UI libraries, while keeping motion subtle, fast, and accessible for users who prefer reduced motion.
 
 ### 2. Sidebar Design Feedback & Subsequent Refinements
 
-- **Prompt**: After reviewing the sidebar with separate `"Pinned"` and `"Notes"` sub-headers and dividers, provided design feedback that the split sections felt cluttered and fragmented, requesting a simpler unified list with cleaner card separation and clearer active-note contrast.
-- **AI Output**: Merged the two sections into a single **All Notes** `<TransitionGroup name="note-list">` (`visibleNotesOrdered`, keeping pinned notes sorted at the top), introduced consistent `.note-card` surfaces with `8px` spacing and dedicated OKLCH active-card tokens (`--card-bg`, `--card-active-bg`, `--card-active-border`, plus a left ink bar), and removed a redundant inline pin icon so pinned cards show a single right-hand pin control.
+- **Actual Prompt**:
+  > "I've tried the new features, but I feel the sidebar looks a little cluttered. Merge the Pinned and Notes sections into a single All Notes list. Keep pinned notes at the top and use a small pin icon to distinguish them. Give every note a consistent card design, similar to the current selected note card. When a note is selected, use a clearly distinguishable background and border colour so users can immediately identify which note is active. Add subtle hover effects and smooth selection transitions. Keep the spacing consistent and ensure the selected state is clearly visible in both light and dark mode."
+- **AI Output**: Merged the two sections into a single **All Notes** `<TransitionGroup name="note-list">` (`visibleNotesOrdered`, keeping pinned notes sorted at the top), introduced consistent `.note-card` surfaces with `8px` spacing and dedicated OKLCH active-card tokens (`--card-bg`, `--card-active-bg`, `--card-active-border`, plus a left ink bar), and following subsequent feedback removed a redundant inline pin icon, fixed the pin button at the rightmost edge, and truncated card titles/previews to a single line with ellipsis.
 - **Modifications & Verification**: Verified uniform spacing, active contrast, and pinned-first ordering in Light and Dark modes across desktop and mobile viewports, and added component tests in `client/tests/components.test.js` covering unified **All Notes** rendering and single pin-icon display.
-- **Reasoning**: Consolidating into one `<TransitionGroup>` reduced visual clutter and allowed Vue's FLIP `.note-list-move` transition to glide cards smoothly when pinning or unpinning, while stronger active-card contrast improved scanability.
+- **Reasoning**: Consolidating into one `<TransitionGroup>` reduced visual clutter and allowed Vue's FLIP `.note-list-move` transition to glide cards smoothly when pinning or unpinning, while stronger active-card contrast and uniform card heights improved scanability.
 
 ### 3. Card-Jumping Rendering Bug Discovered During Manual Testing
 
-- **Prompt**: Reported a rendering glitch discovered during manual testing: saving a newly created note caused its sidebar card to briefly jump down by one slot before snapping back into place.
+- **Actual Prompt**:
+  > "When I create a new note, enter some content and save it, the newly created card in the sidebar briefly jumps down by one card position before moving back up. Investigate and fix this rendering issue so the transition from an unsaved draft to a saved note feels seamless, without flickering or unnecessary movement. Check whether the jumping is caused by Vue's TransitionGroup, temporary draft IDs, reactive state updates or sorting behaviour. Fix the underlying cause rather than disabling the animations."
 - **AI Output**: Traced the root cause in `AppSidebar.vue` and `useNotes.js`: the unsaved draft card rendered inside a separate `<Transition name="note-switch">` outside the saved notes `<TransitionGroup>`, so on save the newly created `<NoteListItem>` mounted below the exiting draft card during its `130ms` leave transition (while `sheetKey` changed from `create-N` to `note-ID`, briefly remounting the editor sheet). Refactored the sidebar to model the active draft as a virtual item inside the same `<TransitionGroup>` (`sidebarItems`) with a stable `_clientKey` (`draft-N`) inherited by the saved note, preserved `sheetKey` across save, and added `position: absolute; left: 0; right: 0;` to `.note-list-leave-active`.
 - **Modifications & Verification**: Verified in the browser by sampling card `y` coordinates across 12 rapid intervals during save (confirming `0 px` vertical jump both at index 0 and below a pinned note) and added a regression test in `client/tests/useNotes.test.js` asserting stable `_clientKey` and `sheetKey` handoff on save.
 - **Reasoning**: Fixing key identity and transition ownership eliminated the underlying DOM churn and layout shift rather than masking the jump with CSS timing tweaks.
