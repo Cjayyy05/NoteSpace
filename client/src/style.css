@@ -1,0 +1,198 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "./styles/animations.css";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-serif: "Newsreader", Georgia, Cambria, "Times New Roman", serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+
+:root {
+  color-scheme: light;
+
+  /* Warm Archival Paper Palette (Light) */
+  --bg-desk: oklch(0.955 0.008 82);
+  --bg-sidebar: oklch(0.942 0.01 80);
+  --bg-sidebar-hover: oklch(0.972 0.007 82);
+  --bg-paper: oklch(0.988 0.005 85);
+  --bg-elevated: oklch(0.996 0.003 85);
+  --bg-subtle: oklch(0.925 0.011 80);
+
+  --border-subtle: oklch(0.885 0.012 78);
+  --border-strong: oklch(0.81 0.014 75);
+  --border-paper: oklch(0.898 0.011 78);
+
+  --ink-primary: oklch(0.21 0.01 60);
+  --ink-secondary: oklch(0.42 0.012 65);
+  --ink-muted: oklch(0.56 0.012 70);
+  --ink-faint: oklch(0.71 0.01 72);
+
+  /* Monochrome Brand Accent */
+  --accent-bg: oklch(0.21 0.01 60);
+  --accent-bg-hover: oklch(0.29 0.012 60);
+  --accent-fg: oklch(0.985 0.004 85);
+
+  /* Editorial Semantic Tones */
+  --status-saved-bg: oklch(0.945 0.025 155);
+  --status-saved-fg: oklch(0.39 0.085 155);
+  --status-saved-dot: oklch(0.54 0.115 155);
+
+  --status-dirty-bg: oklch(0.95 0.032 72);
+  --status-dirty-fg: oklch(0.48 0.11 65);
+  --status-dirty-dot: oklch(0.64 0.14 68);
+
+  --status-draft-bg: oklch(0.935 0.012 80);
+  --status-draft-fg: oklch(0.35 0.014 65);
+  --status-draft-dot: oklch(0.32 0.012 60);
+
+  --danger-bg: oklch(0.955 0.026 22);
+  --danger-bg-hover: oklch(0.92 0.04 22);
+  --danger-fg: oklch(0.48 0.155 24);
+  --danger-solid: oklch(0.51 0.175 24);
+  --danger-solid-hover: oklch(0.44 0.175 24);
+  --danger-border: oklch(0.86 0.055 22);
+
+  --paper-shadow:
+    0 1px 2px oklch(0.2 0.01 60 / 0.05),
+    0 10px 30px -14px oklch(0.2 0.01 60 / 0.1);
+  --card-shadow:
+    0 1px 2px oklch(0.2 0.01 60 / 0.04),
+    0 3px 8px -4px oklch(0.2 0.01 60 / 0.07);
+  --card-shadow-hover:
+    0 2px 4px oklch(0.2 0.01 60 / 0.06),
+    0 8px 18px -8px oklch(0.2 0.01 60 / 0.11);
+  --card-shadow-active:
+    0 1px 3px oklch(0.2 0.01 60 / 0.08),
+    0 6px 16px -6px oklch(0.2 0.01 60 / 0.13);
+
+  /* Sidebar Note Card Surface Tokens (Light) */
+  --card-bg: oklch(0.985 0.005 84);
+  --card-border: oklch(0.892 0.011 78);
+  --card-bg-hover: oklch(0.996 0.003 85);
+  --card-border-hover: oklch(0.81 0.014 74);
+  --card-active-bg: oklch(0.916 0.017 76);
+  --card-active-border: oklch(0.38 0.016 62);
+}
+
+.dark {
+  color-scheme: dark;
+
+  /* Obsidian Folio Palette (Dark) */
+  --bg-desk: oklch(0.155 0.006 60);
+  --bg-sidebar: oklch(0.18 0.007 60);
+  --bg-sidebar-hover: oklch(0.22 0.008 62);
+  --bg-paper: oklch(0.205 0.008 62);
+  --bg-elevated: oklch(0.235 0.009 62);
+  --bg-subtle: oklch(0.245 0.009 62);
+
+  --border-subtle: oklch(0.285 0.009 62);
+  --border-strong: oklch(0.365 0.011 64);
+  --border-paper: oklch(0.295 0.01 62);
+
+  --ink-primary: oklch(0.942 0.008 82);
+  --ink-secondary: oklch(0.76 0.01 76);
+  --ink-muted: oklch(0.605 0.01 72);
+  --ink-faint: oklch(0.44 0.01 68);
+
+  /* Monochrome Brand Accent (Inverted Warm Paper) */
+  --accent-bg: oklch(0.935 0.009 82);
+  --accent-bg-hover: oklch(0.98 0.006 84);
+  --accent-fg: oklch(0.17 0.008 60);
+
+  /* Editorial Semantic Tones (Dark) */
+  --status-saved-bg: oklch(0.25 0.032 155);
+  --status-saved-fg: oklch(0.77 0.105 155);
+  --status-saved-dot: oklch(0.68 0.125 155);
+
+  --status-dirty-bg: oklch(0.27 0.042 68);
+  --status-dirty-fg: oklch(0.81 0.115 70);
+  --status-dirty-dot: oklch(0.74 0.14 70);
+
+  --status-draft-bg: oklch(0.26 0.01 65);
+  --status-draft-fg: oklch(0.84 0.01 78);
+  --status-draft-dot: oklch(0.82 0.012 78);
+
+  --danger-bg: oklch(0.26 0.048 22);
+  --danger-bg-hover: oklch(0.31 0.065 22);
+  --danger-fg: oklch(0.79 0.125 24);
+  --danger-solid: oklch(0.56 0.175 24);
+  --danger-solid-hover: oklch(0.62 0.18 24);
+  --danger-border: oklch(0.37 0.075 24);
+
+  --paper-shadow:
+    inset 0 1px 0 oklch(1 0 0 / 0.045),
+    0 1px 3px oklch(0 0 0 / 0.35),
+    0 18px 42px -18px oklch(0 0 0 / 0.65);
+  --card-shadow:
+    inset 0 1px 0 oklch(1 0 0 / 0.03),
+    0 1px 3px oklch(0 0 0 / 0.25);
+  --card-shadow-hover:
+    inset 0 1px 0 oklch(1 0 0 / 0.05),
+    0 4px 12px -4px oklch(0 0 0 / 0.45);
+  --card-shadow-active:
+    inset 0 1px 0 oklch(1 0 0 / 0.07),
+    0 4px 14px -4px oklch(0 0 0 / 0.55);
+
+  /* Sidebar Note Card Surface Tokens (Dark) */
+  --card-bg: oklch(0.214 0.008 62);
+  --card-border: oklch(0.285 0.009 62);
+  --card-bg-hover: oklch(0.242 0.009 62);
+  --card-border-hover: oklch(0.37 0.011 64);
+  --card-active-bg: oklch(0.282 0.014 66);
+  --card-active-border: oklch(0.73 0.016 78);
+}
+
+@layer base {
+  html,
+  body,
+  #app {
+    height: 100%;
+    font-family: var(--font-sans);
+    background-color: var(--bg-desk);
+    color: var(--ink-primary);
+  }
+
+  ::selection {
+    background-color: oklch(0.21 0.01 60 / 0.14);
+    color: var(--ink-primary);
+  }
+
+  .dark ::selection {
+    background-color: oklch(0.94 0.01 82 / 0.2);
+    color: var(--ink-primary);
+  }
+}
+
+/* Subtle paper surface grain/edge treatment */
+.paper-sheet {
+  background-color: var(--bg-paper);
+  border-color: var(--border-paper);
+  box-shadow: var(--paper-shadow);
+}
+
+/* Refined workspace scrollbars */
+.workspace-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: var(--border-strong) transparent;
+}
+
+.workspace-scroll::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+.workspace-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.workspace-scroll::-webkit-scrollbar-thumb {
+  background-color: var(--border-strong);
+  border-radius: 9999px;
+}
+
+.workspace-scroll::-webkit-scrollbar-thumb:hover {
+  background-color: var(--ink-muted);
+}

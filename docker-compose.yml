@@ -1,0 +1,27 @@
+services:
+  notespace:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    init: true
+    restart: unless-stopped
+    ports:
+      - "${HOST_PORT:-3001}:3001"
+    environment:
+      NODE_ENV: production
+      HOST: 0.0.0.0
+      PORT: 3001
+      DB_PATH: /app/data/notespace.sqlite
+      TRUST_PROXY: ${TRUST_PROXY:-0}
+      MAX_NOTES: ${MAX_NOTES:-200}
+      RATE_LIMIT_ENABLED: ${RATE_LIMIT_ENABLED:-true}
+      RATE_LIMIT_WINDOW_MS: ${RATE_LIMIT_WINDOW_MS:-60000}
+      RATE_LIMIT_MAX: ${RATE_LIMIT_MAX:-120}
+      WRITE_RATE_LIMIT_MAX: ${WRITE_RATE_LIMIT_MAX:-30}
+    volumes:
+      - notespace_data:/app/data
+    security_opt:
+      - no-new-privileges:true
+
+volumes:
+  notespace_data:

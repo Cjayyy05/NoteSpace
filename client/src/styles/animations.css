@@ -1,0 +1,338 @@
+/* ==========================================================================
+   NoteSpace Tactile Paper Motion System
+   Fast, natural physics with full prefers-reduced-motion support.
+   ========================================================================== */
+
+/* 1. Fresh Sheet of Paper Sliding into Workspace (Create Note) */
+@keyframes paper-sheet-slide-in {
+  0% {
+    opacity: 0;
+    transform: translate3d(18px, 34px, 0) rotate(-1.35deg) scale(0.975);
+    box-shadow: 0 24px 48px -18px oklch(0.18 0.01 60 / 0.22);
+  }
+  65% {
+    opacity: 1;
+    transform: translate3d(-1px, -2px, 0) rotate(0.18deg) scale(1.002);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) rotate(0deg) scale(1);
+  }
+}
+
+.paper-enter-create {
+  animation: paper-sheet-slide-in 420ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  will-change: transform, opacity;
+}
+
+/* 2. Note Switching Transition (Fast Editorial Crossfade + Settle) */
+.note-switch-enter-active {
+  transition: opacity 190ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 220ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.note-switch-leave-active {
+  transition: opacity 130ms ease-out, transform 130ms ease-out;
+}
+
+.note-switch-enter-from {
+  opacity: 0;
+  transform: translate3d(0, 8px, 0);
+}
+
+.note-switch-leave-to {
+  opacity: 0;
+  transform: translate3d(0, -5px, 0);
+}
+
+/* 3. Paper-Tearing Delete Animation (Active Sheet Split & Drop) */
+@keyframes paper-tear-left {
+  0% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) rotate(0deg);
+  }
+  22% {
+    opacity: 1;
+    transform: translate3d(-10px, 3px, 0) rotate(-1.6deg);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(-68px, 56px, 0) rotate(-9.5deg) scale(0.94);
+  }
+}
+
+@keyframes paper-tear-right {
+  0% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) rotate(0deg);
+  }
+  22% {
+    opacity: 1;
+    transform: translate3d(10px, 5px, 0) rotate(1.8deg);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(68px, 64px, 0) rotate(10.5deg) scale(0.94);
+  }
+}
+
+@keyframes paper-seam-flash {
+  0% {
+    opacity: 0;
+    transform: scaleY(0.15);
+  }
+  25% {
+    opacity: 0.75;
+    transform: scaleY(1);
+  }
+  100% {
+    opacity: 0;
+    transform: scaleY(1.02);
+  }
+}
+
+.paper-tear-half-left {
+  clip-path: polygon(
+    0% 0%, 51% 0%, 48.8% 7%, 51.6% 14%, 48.5% 22%, 51.4% 30%,
+    48.6% 38%, 51.8% 46%, 48.4% 55%, 51.5% 63%, 48.7% 72%,
+    51.3% 80%, 48.6% 89%, 51.1% 100%, 0% 100%
+  );
+  animation: paper-tear-left 470ms cubic-bezier(0.32, 0, 0.67, 0) forwards;
+  will-change: transform, opacity;
+}
+
+.paper-tear-half-right {
+  clip-path: polygon(
+    51% 0%, 100% 0%, 100% 100%, 51.1% 100%, 48.6% 89%, 51.3% 80%,
+    48.7% 72%, 51.5% 63%, 48.4% 55%, 51.8% 46%, 48.6% 38%,
+    51.4% 30%, 48.5% 22%, 51.6% 14%, 48.8% 7%
+  );
+  animation: paper-tear-right 470ms cubic-bezier(0.32, 0, 0.67, 0) forwards;
+  will-change: transform, opacity;
+}
+
+.paper-tear-seam {
+  transform-origin: top center;
+  animation: paper-seam-flash 360ms ease-out forwards;
+}
+
+/* 4. Sidebar Note List TransitionGroup (Slide-in, Reorder Glide, Crumple-Out) */
+.note-list-move {
+  transition: transform 280ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.note-list-enter-active {
+  transition: opacity 240ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 260ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.note-list-leave-active {
+  position: absolute;
+  left: 0;
+  right: 0;
+  transition: opacity 240ms cubic-bezier(0.4, 0, 1, 1),
+    transform 240ms cubic-bezier(0.4, 0, 1, 1);
+  pointer-events: none;
+}
+
+.note-list-enter-from {
+  opacity: 0;
+  transform: translate3d(-10px, -6px, 0) scale(0.98);
+}
+
+.note-list-leave-to {
+  opacity: 0;
+  transform: translate3d(-14px, 4px, 0) rotate(-2.5deg) scale(0.88);
+}
+
+/* 5. Dialog Modal Transitions */
+.dialog-backdrop-enter-active,
+.dialog-backdrop-leave-active {
+  transition: opacity 200ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.dialog-backdrop-enter-from,
+.dialog-backdrop-leave-to {
+  opacity: 0;
+}
+
+.dialog-panel-enter-active {
+  transition: opacity 220ms cubic-bezier(0.16, 1, 0.3, 1),
+    transform 240ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.dialog-panel-leave-active {
+  transition: opacity 150ms ease-in, transform 150ms ease-in;
+}
+
+.dialog-panel-enter-from {
+  opacity: 0;
+  transform: translate3d(0, 10px, 0) scale(0.95);
+}
+
+.dialog-panel-leave-to {
+  opacity: 0;
+  transform: translate3d(0, 6px, 0) scale(0.96);
+}
+
+/* 6. Toast Notification Transition */
+.toast-enter-active {
+  transition: opacity 220ms cubic-bezier(0.16, 1, 0.3, 1),
+    transform 260ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.toast-leave-active {
+  transition: opacity 160ms ease-in, transform 160ms ease-in;
+}
+
+.toast-enter-from {
+  opacity: 0;
+  transform: translate3d(0, 12px, 0) scale(0.96);
+}
+
+.toast-leave-to {
+  opacity: 0;
+  transform: translate3d(0, 8px, 0) scale(0.97);
+}
+
+/* 7. Theme Icon Spin-Fade */
+.icon-swap-enter-active,
+.icon-swap-leave-active {
+  transition: opacity 160ms ease, transform 180ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.icon-swap-enter-from {
+  opacity: 0;
+  transform: rotate(-35deg) scale(0.78);
+}
+
+.icon-swap-leave-to {
+  opacity: 0;
+  transform: rotate(35deg) scale(0.78);
+}
+
+/* 8. Collapsible Sidebar Smooth Transition */
+.sidebar-shell {
+  transition: width 280ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 220ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 220ms ease;
+}
+
+/* 9. Compact Popover / Dropdown Menu Transition */
+.menu-pop-enter-active {
+  transition: opacity 150ms cubic-bezier(0.16, 1, 0.3, 1),
+    transform 170ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.menu-pop-leave-active {
+  transition: opacity 110ms ease-in, transform 110ms ease-in;
+}
+
+.menu-pop-enter-from {
+  opacity: 0;
+  transform: translate3d(0, -4px, 0) scale(0.96);
+}
+
+.menu-pop-leave-to {
+  opacity: 0;
+  transform: translate3d(0, -3px, 0) scale(0.97);
+}
+
+/* 10. Tactile Note Card Hover & Selection Transition */
+.note-card {
+  background-color: var(--card-bg);
+  border-color: var(--card-border);
+  box-shadow: var(--card-shadow);
+  transition: background-color 180ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 180ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 200ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 160ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.note-card:hover {
+  background-color: var(--card-bg-hover);
+  border-color: var(--card-border-hover);
+  box-shadow: var(--card-shadow-hover);
+  transform: translateY(-1px);
+}
+
+.note-card:active {
+  transform: translateY(0) scale(0.992);
+}
+
+.note-card-active,
+.note-card-active:hover {
+  background-color: var(--card-active-bg);
+  border-color: var(--card-active-border);
+  box-shadow: var(--card-shadow-active);
+  transform: translateY(0);
+}
+
+/* 11. Tactile Button Press & Hover Feedback */
+.btn-tactile {
+  transition: background-color 150ms ease,
+    border-color 150ms ease,
+    color 150ms ease,
+    box-shadow 180ms ease,
+    transform 130ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 150ms ease;
+}
+
+.btn-tactile:not(:disabled):hover {
+  transform: translateY(-0.5px);
+}
+
+.btn-tactile:not(:disabled):active {
+  transform: translateY(0.5px) scale(0.975);
+}
+
+/* 10. Reduced Motion Compliance */
+@media (prefers-reduced-motion: reduce) {
+  .paper-enter-create,
+  .paper-tear-half-left,
+  .paper-tear-half-right,
+  .paper-tear-seam {
+    animation-duration: 1ms !important;
+    transform: none !important;
+  }
+
+  .sidebar-shell,
+  .btn-tactile,
+  .note-card,
+  .note-list-move,
+  .note-list-enter-active,
+  .note-list-leave-active,
+  .note-switch-enter-active,
+  .note-switch-leave-active,
+  .dialog-backdrop-enter-active,
+  .dialog-backdrop-leave-active,
+  .dialog-panel-enter-active,
+  .dialog-panel-leave-active,
+  .toast-enter-active,
+  .toast-leave-active,
+  .icon-swap-enter-active,
+  .icon-swap-leave-active,
+  .menu-pop-enter-active,
+  .menu-pop-leave-active {
+    transition-duration: 90ms !important;
+  }
+
+  .btn-tactile:not(:disabled):hover,
+  .btn-tactile:not(:disabled):active,
+  .note-card:hover,
+  .note-card:active,
+  .note-switch-enter-from,
+  .note-switch-leave-to,
+  .note-list-enter-from,
+  .note-list-leave-to,
+  .dialog-panel-enter-from,
+  .dialog-panel-leave-to,
+  .toast-enter-from,
+  .toast-leave-to,
+  .icon-swap-enter-from,
+  .icon-swap-leave-to,
+  .menu-pop-enter-from,
+  .menu-pop-leave-to {
+    transform: none !important;
+  }
+}

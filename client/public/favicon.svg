@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <rect width="64" height="64" rx="16" fill="#FCFBF8" />
+  <g transform="translate(0, 1)">
+    <!-- Document outline with folded top-right corner -->
+    <path
+      d="M21.5 14H36.8C37.9 14 38.95 14.44 39.73 15.22L45.78 21.27C46.56 22.05 47 23.1 47 24.2V45.5C47 48.54 44.54 51 41.5 51H21.5C18.46 51 16 48.54 16 45.5V19.5C16 16.46 18.46 14 21.5 14Z"
+      stroke="#141413"
+      stroke-width="3.6"
+      stroke-linejoin="round"
+    />
+    <!-- Folded corner inner crease -->
+    <path
+      d="M36.5 14.6V21.5C36.5 23.16 37.84 24.5 39.5 24.5H46.4"
+      stroke="#141413"
+      stroke-width="3.2"
+      stroke-linecap="round"
+      stroke-linejoin="round"
+    />
+    <!-- Three horizontal note lines -->
+    <path
+      d="M23.5 28.5H33.5M23.5 34.5H38.5M23.5 40.5H33.5"
+      stroke="#141413"
+      stroke-width="3.4"
+      stroke-linecap="round"
+    />
+    <!-- 4-point sparkle top-right -->
+    <path
+      d="M50.5 8C51.1 12.1 52.4 13.4 56.5 14C52.4 14.6 51.1 15.9 50.5 20C49.9 15.9 48.6 14.6 44.5 14C48.6 13.4 49.9 12.1 50.5 8Z"
+      fill="#141413"
+    />
+    <!-- Orbital swoosh around lower note -->
+    <path
+      d="M47.8 25.4C54.2 26.8 56.8 31.3 53.5 36.6C49.7 42.6 38.7 48.1 26.5 49.5C16.1 50.7 8.4 48.2 7.8 43.4C7.4 40.2 10.6 36.8 15.8 34.1C12.3 37.2 11.4 40.1 12.6 42.2C14.7 45.6 22.8 46.2 32.3 43.9C41.8 41.6 49.5 36.6 51.1 32.1C52.1 29.3 50.6 26.9 47.8 25.4Z"
+      fill="#141413"
+    />
+  </g>
+</svg>

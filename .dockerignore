@@ -1,0 +1,39 @@
+.git
+.gitignore
+.vscode
+
+# Dependencies (reinstalled cleanly inside container stages)
+node_modules
+client/node_modules
+server/node_modules
+
+# Local build outputs & test artifacts
+client/dist
+client/tests
+server/tests
+coverage
+scripts
+
+# Local SQLite database files (never bake dev data into images)
+server/data
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
+*.sqlite-journal
+*.db
+*.db-wal
+*.db-shm
+
+# Environment & local files
+.env
+.env.*
+*.log
+.DS_Store
+Thumbs.db
+
+# Documentation not needed at runtime
+README.md
+DEV_NOTES.md
+docker-compose.yml
+Dockerfile
+.dockerignore
