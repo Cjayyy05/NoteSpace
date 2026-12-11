@@ -1,205 +1,137 @@
 # NoteSpace
 
-NoteSpace is a clean, modern full-stack note management workspace built with **Vue 3**, **Vite**, **Tailwind CSS**, **Node.js**, **Express**, and **SQLite**.
+NoteSpace is a full-stack, paper-inspired note management workspace built with **Vue 3**, **Vite**, **Tailwind CSS**, **Node.js**, **Express 5**, and **SQLite**.
 
-## Live Demo
-
-- **Production URL**: [https://notespace-production-f020d320.up.railway.app](https://notespace-production-f020d320.up.railway.app)
+- **Live Demo**: [https://notespace-production-f020d320.up.railway.app](https://notespace-production-f020d320.up.railway.app)
 - **Health Check**: [`/api/health`](https://notespace-production-f020d320.up.railway.app/api/health)
-- **Public Workspace Notice**: Deployed with a fresh SQLite database on a persistent Railway volume. No sign-in is required — all visitors share the same public demo workspace (protected by per-IP rate limiting and a `200`-note cap). Please do not store personal or sensitive information in the live demo.
+- **Notice**: The live deployment uses a fresh SQLite database on a persistent Railway volume. No login is required — all visitors share the same public demo workspace (rate-limited and capped at 200 notes). Please do not enter personal or sensitive information.
+
+## Screenshots
+
+### Desktop — Light Mode
+![NoteSpace Desktop Light Mode](docs/screenshots/light-mode.png)
+
+### Desktop — Dark Mode
+![NoteSpace Desktop Dark Mode](docs/screenshots/dark-mode.png)
+
+### Mobile Responsive View
+<img src="docs/screenshots/mobile-view.png" alt="NoteSpace Mobile View" width="320" />
 
 ## Features
 
-- **Minimal Paper-Inspired Workspace**: Editorial serif titles (`Newsreader`), warm archival paper Light Mode, warm obsidian-folio Dark Mode (with `localStorage` persistence), and monochrome NoteSpace branding + SVG favicon.
-- **Collapsible Sidebar & Responsive Layout**: Smoothly collapsible desktop sidebar (`Ctrl+B` / `Cmd+B` or toolbar toggle) and clean master-detail navigation on mobile.
-- **Tactile Paper Animations (Reduced-Motion Friendly)**:
-  - Fresh sheet of paper slide-in when creating a new note.
-  - Animated confirmation modal and jagged paper-tearing exit upon confirmed deletion.
-  - Responsive tactile button hover/press feedback and smooth transitions for switching notes, list reordering, dialogs, and toast notifications.
-  - Full `prefers-reduced-motion` support across CSS and JS transitions.
-- **Practical Note Organization**:
-  - Instant search across note titles and content with `Ctrl+K` / `Cmd+K` (or `/`) keyboard shortcut that auto-expands a collapsed sidebar.
-  - Persistent note pinning/unpinning (`SQLite`) keeping pinned notes at the top of the unified **All Notes** list.
-  - Sort by **Last modified**, **Date created**, or **Title (A–Z)** (persisted in `localStorage`).
-  - One-click **Duplicate note** and **Download as `.txt`** plain-text export from the editor actions menu.
-- **Full CRUD Persistence**: Create, view, edit, and delete text-based notes persisted in a local SQLite database with WAL mode and automatic schema migration.
-- **Safe Editing & Deletion**:
-  - Confirmation modal before permanently deleting a note.
-  - Unsaved changes indicator, `Discard` action, unsaved-navigation guard, and `Ctrl+S` / `Cmd+S` save shortcut.
-  - Live word and character counters (`tabular-nums`) with creation and last-updated timestamps.
-- **Production-Ready API & Demo Protections**:
-  - Consistent JSON envelopes and structured error responses (`400`, `403`, `404`, `413`, `429`, `500`, `503`).
-  - Per-IP rate limiting, workspace note cap, payload size limits, strict security headers (including CSP), and Docker / Docker Compose support with persistent SQLite volumes.
+- **Clean Workspace & Theming**: Warm paper Light Mode and dark folio Dark Mode (saved in `localStorage` with flash-free theme loading), monochrome NoteSpace branding and favicon, a collapsible desktop sidebar (`Ctrl+B` / `Cmd+B`), and responsive mobile navigation.
+- **Smooth, Accessible Animations**: Fresh-sheet slide-in on note creation, confirmation dialog and paper-tear exit on deletion, smooth note/list transitions, and full `prefers-reduced-motion` support in CSS and JavaScript.
+- **Note Organisation & Editing**:
+  - Instant search across titles and content (`Ctrl+K` / `Cmd+K` or `/`, which also expands a collapsed sidebar).
+  - Persistent pinning (`SQLite`) keeping pinned notes at the top of a single **All Notes** list.
+  - Sorting by **Last modified**, **Date created**, or **Title (A–Z)** (saved in `localStorage`).
+  - Server-side **Duplicate note**, plain-text **Download as `.txt`**, unsaved-changes warnings, `Ctrl+S` / `Cmd+S` save shortcut, and live word/character counts.
+- **Persistent Backend & Safeguards**: REST API backed by SQLite (WAL mode with automatic schema migration), consistent JSON error responses, security headers/CSP, per-IP rate limiting, and Docker / Docker Compose support.
 
-## Tech Stack
+## Architecture & Tech Stack
+
+```mermaid
+flowchart LR
+    Client["Browser (Vue 3 + Vite SPA)"] -->|HTTPS / REST API| Express
+
+    subgraph Container["Docker Container (node:22-alpine)"]
+        Express["Express 5 Server (API, CSP & Rate Limiter)"]
+        Static["Built Vue 3 Assets (client/dist)"]
+        SQLite["SQLite Engine (node:sqlite, WAL)"]
+
+        Express -->|Serves SPA| Static
+        Express -->|Prepared Statements| SQLite
+    end
+
+    SQLite -->|Reads & Writes /app/data/notespace.sqlite| Volume[("Persistent Volume (/app/data)")]
+```
 
 - **Frontend**: Vue 3 (Composition API, JavaScript), Vite, Tailwind CSS v4, `tw-animate-css`
-- **Backend**: Node.js (`>= 22.5.0`), Express 5, SQLite (`node:sqlite` with WAL mode)
-- **Containerization**: Multi-stage `node:22-alpine` Docker image & Docker Compose
+- **Backend**: Node.js (`>= 22.5.0`), Express 5, built-in `node:sqlite` (`DatabaseSync` in WAL mode)
+- **Containerisation & Hosting**: Multi-stage `node:22-alpine` Docker image, Docker Compose, deployed on Railway with a persistent volume
 
-## Project Structure
+### Project Structure
 
 ```text
 notespace/
-├── Dockerfile                # Multi-stage production build (Vue bundle + Node/Express runtime)
-├── docker-compose.yml        # One-command container setup with persistent SQLite volume
-├── .dockerignore             # Excludes dev data, tests, and local node_modules from image context
-├── .env.example              # Documented production & local environment configuration
-├── package.json              # Root scripts for running, testing, and building the full stack
-├── scripts/
-│   └── dev.mjs               # Zero-dependency dev runner for API + Vite client
+├── Dockerfile                # Multi-stage build (Vue bundle + Node/Express runtime)
+├── docker-compose.yml        # Local container setup with persistent SQLite volume
+├── .dockerignore             # Excludes local DBs, tests, and node_modules from image
+├── .env.example              # Documented environment variable defaults
+├── package.json              # Root scripts for dev, build, start, and tests
+├── docs/screenshots/         # README screenshots (light, dark, mobile)
+├── scripts/dev.mjs           # Zero-dependency dev runner for Express + Vite
 ├── server/
-│   ├── data/                 # Local SQLite database file (created automatically, gitignored)
-│   ├── tests/                # Backend API, persistence, migration, and abuse-protection tests
+│   ├── data/                 # Local SQLite database (auto-created, gitignored)
+│   ├── tests/                # Backend API, migration, persistence & limit tests
 │   └── src/
 │       ├── index.js          # HTTP server entry point, timeouts & graceful WAL shutdown
-│       ├── app.js            # Express application factory, CSP/headers, CORS & SPA serving
-│       ├── db/database.js    # SQLite WAL initialization, schema migration & health ping
-│       ├── routes/           # Express REST routes (/api/notes)
-│       ├── controllers/      # Async HTTP handlers
-│       ├── services/         # Validation, note capacity guard & SQLite queries
-│       ├── middleware/       # Rate limiter, 404 handler & centralized JSON error handler
-│       └── utils/AppError.js # Structured application error class
+│       ├── app.js            # Express app factory, CSP/headers, CORS & SPA serving
+│       ├── db/database.js    # SQLite WAL setup, automatic migration & health ping
+│       ├── routes/           # /api/notes routes
+│       ├── controllers/      # Async route handlers
+│       ├── services/         # Validation, note cap & parameterized SQLite queries
+│       ├── middleware/       # Per-IP rate limiter, 404 & JSON error handler
+│       └── utils/AppError.js # Structured error class
 └── client/
-    ├── public/
-    │   ├── favicon.svg       # Monochrome NoteSpace SVG favicon
-    │   └── theme-init.js     # CSP-safe pre-mount dark mode initializer (no inline script)
+    ├── public/               # favicon.svg & CSP-safe theme-init.js
     ├── tests/                # Vitest unit & Vue component tests
-    ├── vite.config.js        # Vite + Tailwind v4 + /api dev proxy
     └── src/
-        ├── App.vue           # Responsive workspace coordinator & collapsible sidebar
-        ├── style.css         # OKLCH light/dark paper tokens & Tailwind v4 + tw-animate-css
-        ├── styles/           # Tactile paper-physics keyframes & reduced-motion rules
-        ├── composables/      # useNotes (CRUD & sheet motion) & useTheme (light/dark persistence)
+        ├── App.vue           # Responsive workspace & collapsible sidebar
+        ├── style.css         # Light/dark colour tokens & Tailwind v4 setup
+        ├── styles/           # Paper animation keyframes & reduced-motion rules
+        ├── composables/      # useNotes (CRUD, sorting, search, sheet motion) & useTheme
         ├── services/         # Async fetch API client
-        ├── utils/            # Timestamp, excerpt, word-count & .txt export helpers
-        └── components/       # BrandLogo, PaperButton, ThemeToggle, AppSidebar, NoteListItem,
-                              # NoteEditor, PaperTearEffect, EmptyState, ConfirmDialog, DropdownMenu, ToastNotice
+        ├── utils/            # Formatters & .txt export helpers
+        └── components/       # Reusable UI components (AppSidebar, NoteEditor, PaperButton, etc.)
 ```
 
-## REST API Reference
+## Getting Started
 
-| Method | Endpoint | Description | Success Status |
-| --- | --- | --- | --- |
-| `GET` | `/api/health` | Service and SQLite connectivity health check | `200 OK` |
-| `GET` | `/api/notes` | List all notes ordered by `isPinned DESC, updatedAt DESC` | `200 OK` |
-| `GET` | `/api/notes/:id` | Fetch a single note by ID | `200 OK` |
-| `POST` | `/api/notes` | Create a new note (`{ title, content }`) | `201 Created` |
-| `PUT` | `/api/notes/:id` | Update an existing note (`{ title, content }`) | `200 OK` |
-| `PATCH` | `/api/notes/:id/pin` | Pin or unpin a note (`{ isPinned: boolean }`) | `200 OK` |
-| `POST` | `/api/notes/:id/duplicate` | Duplicate an existing note as an unpinned copy | `201 Created` |
-| `DELETE` | `/api/notes/:id` | Permanently delete a note | `200 OK` |
+First, clone the repository:
 
-### Error Response Format
-
-```json
-{
-  "error": {
-    "code": "VALIDATION_ERROR",
-    "message": "Title cannot be empty.",
-    "details": [
-      { "field": "title", "message": "Title cannot be empty." }
-    ]
-  }
-}
+```bash
+git clone https://github.com/Cjayyy05/NoteSpace.git
+cd NoteSpace
 ```
 
-## Running with Docker (Recommended)
+### Option 1: Docker Compose (Recommended)
 
-The production container builds the Vue frontend in a dedicated builder stage, installs only production server dependencies, and runs as the non-root `node` user on Alpine Linux. SQLite data is stored in a named Docker volume (`notespace_data` mounted at `/app/data`), so notes survive container restarts, `docker compose down`, and image rebuilds.
-
-### Prerequisites
-
-- **Docker** and **Docker Compose** (e.g. Docker Desktop or Docker Engine + Compose plugin)
-
-### Quick Start with Docker Compose
+Requires **Docker** and **Docker Compose**. The container builds the frontend, installs production server dependencies only, runs as non-root `USER node` (UID `1000`), and stores SQLite data in the `notespace_data` volume mounted at `/app/data`.
 
 ```bash
 docker compose up --build
 ```
 
-Open [http://localhost:3001](http://localhost:3001) in your browser.
-
-To run in detached mode:
+Open [http://localhost:3001](http://localhost:3001). Useful commands:
 
 ```bash
-docker compose up -d --build
+docker compose up -d --build          # Run in the background
+HOST_PORT=8080 docker compose up -d   # Expose on a custom host port
+docker compose ps                     # Check container health
+docker compose restart                # Restart (notes persist in volume)
+docker compose down                   # Stop & remove container (keeps volume)
+docker compose down -v                # Stop & wipe SQLite volume (fresh workspace)
 ```
 
-Useful lifecycle commands:
-
-```bash
-# Check container health and status
-docker compose ps
-
-# Follow server logs
-docker compose logs -f
-
-# Restart container (SQLite notes persist in the notespace_data volume)
-docker compose restart
-
-# Stop and remove container while preserving the SQLite volume
-docker compose down
-
-# Stop and permanently wipe the SQLite volume (fresh workspace)
-docker compose down -v
-```
-
-To expose NoteSpace on a different host port (for example `8080`):
-
-```bash
-HOST_PORT=8080 docker compose up -d --build
-```
-
-### Standalone Docker CLI
+Standalone Docker CLI:
 
 ```bash
 docker build -t notespace .
-docker run -d \
-  --name notespace \
-  --init \
-  -p 3001:3001 \
-  -v notespace_data:/app/data \
-  notespace
+docker run -d --name notespace --init -p 3001:3001 -v notespace_data:/app/data notespace
 ```
 
-## Getting Started Locally (Without Docker)
+### Option 2: Local Development (Without Docker)
 
-### Prerequisites
-
-- **Node.js `>= 22.5.0`** (uses built-in `node:sqlite`)
-- **npm**
-
-### Install Dependencies
+Requires **Node.js `>= 22.5.0`** (for built-in `node:sqlite`) and **npm**.
 
 ```bash
-npm run install:all
+npm run install:all   # Install server and client dependencies
+npm run dev           # Start Express API (:3001) + Vite dev server (:5173)
+npm test              # Run all backend and frontend automated tests
 ```
 
-### Run in Development Mode
-
-Starts both the Express API (`http://localhost:3001`) and Vite dev server (`http://localhost:5173`):
-
-```bash
-npm run dev
-```
-
-### Run Automated Tests
-
-Runs both the backend integration tests (`node:test` using isolated temporary/in-memory SQLite databases) and the frontend unit/component tests (`vitest` + `@vue/test-utils`):
-
-```bash
-npm test
-```
-
-You can also run each suite individually:
-
-```bash
-npm run test:server
-npm run test:client
-```
-
-### Build & Run Production Bundle Locally
+Build and run the production bundle locally:
 
 ```bash
 npm run build
@@ -213,108 +145,121 @@ npm run build
 $env:NODE_ENV="production"; npm start
 ```
 
-## Production Configuration & Environment Variables
+### Environment Variables
 
-All runtime settings have safe defaults and can be configured via environment variables (see [`.env.example`](./.env.example)):
+All settings have safe defaults (see [`.env.example`](./.env.example)):
 
 | Variable | Default | Description |
 | --- | --- | --- |
 | `NODE_ENV` | `development` (`production` in Docker) | Enables static SPA serving and same-origin CORS lockdown in `production`. |
 | `HOST` | `0.0.0.0` | Network interface to bind. |
-| `PORT` | `3001` | HTTP listening port. |
-| `DB_PATH` | `server/data/notespace.sqlite` (`/app/data/notespace.sqlite` in Docker) | Path to the SQLite database file (should point to a persistent volume in production). |
-| `TRUST_PROXY` | `false` (`0` in local Compose; set `1` in cloud hosting) | Configures Express `trust proxy` so per-IP rate limiting and `HSTS` read real client IPs behind a reverse proxy. |
-| `CORS_ORIGIN` | `http://localhost:5173` in dev; disabled (same-origin only) in prod | Optional comma-separated list of allowed cross-origin frontends. |
-| `MAX_NOTES` | `200` | Maximum total notes allowed in the workspace to prevent storage exhaustion (`0` disables the cap). |
-| `RATE_LIMIT_ENABLED` | `true` | Enables/disables per-IP API rate limiting (`false` to disable). |
-| `RATE_LIMIT_WINDOW_MS` | `60000` | Sliding/fixed rate-limit window duration in milliseconds. |
-| `RATE_LIMIT_MAX` | `120` | Maximum `/api/notes` requests per IP per window. |
-| `WRITE_RATE_LIMIT_MAX` | `30` | Maximum write requests (`POST`, `PUT`, `PATCH`, `DELETE`) per IP per window. |
+| `PORT` | `3001` | HTTP listening port (honors platform-injected `PORT`, e.g. `8080` on Railway). |
+| `DB_PATH` | `server/data/notespace.sqlite` (`/app/data/notespace.sqlite` in Docker) | SQLite database file path. |
+| `TRUST_PROXY` | `false` (`0` in Compose; `1` on Railway) | Enables accurate client IP detection and HTTPS `HSTS` behind a reverse proxy. |
+| `CORS_ORIGIN` | `http://localhost:5173` in dev; disabled in prod | Optional comma-separated list of allowed cross-origin frontends. |
+| `MAX_NOTES` | `200` | Maximum workspace notes before returning `403 NOTE_LIMIT_REACHED` (`0` disables). |
+| `RATE_LIMIT_ENABLED` | `true` | Toggles per-IP `/api/notes` rate limiting (`/api/health` is always exempt). |
+| `RATE_LIMIT_WINDOW_MS` | `60000` | Rate-limit window in milliseconds. |
+| `RATE_LIMIT_MAX` | `120` | Max `/api/notes` requests per IP per window. |
+| `WRITE_RATE_LIMIT_MAX` | `30` | Max write requests (`POST`, `PUT`, `PATCH`, `DELETE`) per IP per window. |
 
-## Security & Public Demo Abuse Protection
+## REST API Reference
 
-Because NoteSpace is designed as a frictionless public assessment demo without user authentication, lightweight server-side safeguards are enabled by default:
+| Method | Endpoint | Description | Success Status |
+| --- | --- | --- | --- |
+| `GET` | `/api/health` | Service and SQLite connectivity check | `200 OK` |
+| `GET` | `/api/notes` | List notes ordered by `isPinned DESC, updatedAt DESC` | `200 OK` |
+| `GET` | `/api/notes/:id` | Fetch a single note by ID | `200 OK` |
+| `POST` | `/api/notes` | Create a note (`{ title, content }`) | `201 Created` |
+| `PUT` | `/api/notes/:id` | Update a note (`{ title, content }`) | `200 OK` |
+| `PATCH` | `/api/notes/:id/pin` | Pin or unpin a note (`{ isPinned: boolean }`) | `200 OK` |
+| `POST` | `/api/notes/:id/duplicate` | Duplicate a note as an unpinned copy | `201 Created` |
+| `DELETE` | `/api/notes/:id` | Permanently delete a note | `200 OK` |
 
-- **Per-IP Rate Limiting**: Zero-dependency in-memory limiter on `/api/notes` (`120` total requests/min and `30` write mutations/min per IP, returning `429 RATE_LIMIT_EXCEEDED` with `Retry-After` and `X-RateLimit-*` headers). `/api/health` is exempt so platform health checks are never throttled, and the in-memory store is size-bounded and periodically pruned.
-- **Storage & Payload Bounds**: Enforces a configurable `MAX_NOTES` cap (`200` notes by default, returning `403 NOTE_LIMIT_REACHED`), `256kb` JSON request body limit, `200`-character title cap, `100,000`-character content cap, and parameterized SQLite prepared statements.
-- **Security Headers & CSP**: Disables `x-powered-by` and sends `Content-Security-Policy` (with `script-src 'self'` enabled by moving theme initialization to `client/public/theme-init.js`), `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`, `Permissions-Policy`, `Cross-Origin-Opener-Policy: same-origin`, and conditional `Strict-Transport-Security` over HTTPS.
-- **Container & Shutdown Hygiene**: Runs as non-root `USER node` (UID `1000`) in local Docker / Docker Compose (while Railway uses `RAILWAY_RUN_UID=0` as a runtime workaround for its root-mounted volume), includes a built-in Docker `HEALTHCHECK` against `/api/health` (verifying SQLite connectivity), enforces production HTTP timeouts, and checkpoints the SQLite WAL (`PRAGMA wal_checkpoint(TRUNCATE)`) on graceful `SIGTERM`/`SIGINT` shutdown.
+Errors return a consistent JSON structure (`400`, `403`, `404`, `413`, `429`, `500`, `503`):
 
-## Deploying on Railway (Production Setup)
+```json
+{
+  "error": {
+    "code": "VALIDATION_ERROR",
+    "message": "Title cannot be empty.",
+    "details": [
+      { "field": "title", "message": "Title cannot be empty." }
+    ]
+  }
+}
+```
 
-NoteSpace is deployed on **Railway** directly from the public GitHub repository (`Cjayyy05/NoteSpace`) using the existing multi-stage [`Dockerfile`](./Dockerfile) and an attached persistent volume for SQLite.
+## Production Deployment (Railway) & Security
 
-### Configuration Summary
+NoteSpace is deployed on **Railway** directly from `Cjayyy05/NoteSpace` using the existing [`Dockerfile`](./Dockerfile) with **1 replica** (required for single-file SQLite volumes):
 
-1. **Repository & Build**: Create a Railway project from `Cjayyy05/NoteSpace` (Railway automatically detects the root `Dockerfile`) and keep **1 replica** (SQLite volumes attach to a single container instance).
-2. **Persistent Volume**: Attach a Railway Volume mounted at `/app/data` so `notespace.sqlite` (and its WAL sidecar files) persist across container restarts and redeployments.
-3. **Environment Variables**:
-   - `NODE_ENV=production`
-   - `DB_PATH=/app/data/notespace.sqlite`
-   - `TRUST_PROXY=1` (enables accurate client IP rate limiting and HTTPS `HSTS` behind Railway's reverse proxy)
-   - `RAILWAY_RUN_UID=0` (runtime workaround for Railway volume permissions — see below)
-4. **Networking & Healthcheck**: Generate a public HTTPS domain targeting Railway's default port `8080` (`server/src/index.js` automatically binds to `process.env.PORT || 3001`, so it honors Railway's injected port `8080` while keeping `3001` as the local Docker default) and set the Healthcheck Path to `/api/health`.
+1. **Persistent Volume**: Mounted at `/app/data` so `notespace.sqlite` and its WAL files survive restarts and redeployments.
+2. **Environment Variables**: `NODE_ENV=production`, `DB_PATH=/app/data/notespace.sqlite`, `TRUST_PROXY=1`, and `RAILWAY_RUN_UID=0`.
+3. **Networking & Healthcheck**: Public HTTPS domain targeting Railway's default port `8080` (bound automatically via `process.env.PORT || 3001`) with Healthcheck Path `/api/health`.
 
 ### SQLite Volume Permission Issue & Resolution
 
-- **Issue**: The existing `Dockerfile` switches to non-root `USER node` (UID `1000`) for container hardening, whereas Railway mounts persistent volumes owned by `root` (UID `0`). Without adjustment, the container cannot create or write `/app/data/notespace.sqlite` inside the mounted volume.
-- **Resolution & Local vs. Railway Distinction**:
-  - **Local Docker / Docker Compose**: Runs strictly as non-root `USER node` (UID `1000`), writing to `/app/data` via the pre-chowned directory and named Docker volume.
-  - **Railway Production Workaround**: Sets `RAILWAY_RUN_UID=0` in Railway's service environment variables so the container runs as UID `0` at runtime and can write to Railway's root-mounted `/app/data` volume without modifying the `Dockerfile`.
+- **Issue**: The `Dockerfile` runs as non-root `USER node` (UID `1000`), while Railway mounts persistent volumes owned by `root` (UID `0`), preventing SQLite from creating `/app/data/notespace.sqlite`.
+- **Resolution & Security Trade-Off**:
+  - **Local Docker / Docker Compose** runs strictly as non-root `USER node` (UID `1000`) using the pre-chowned `/app/data` directory and named Docker volume.
+  - **Railway Production** sets `RAILWAY_RUN_UID=0` as a runtime workaround so the process can write to Railway's root-mounted volume without modifying the `Dockerfile`. Running as root reduces container process isolation compared to local Docker — a pragmatic trade-off for this demo that could be hardened in the future with an entrypoint script that `chown`s `/app/data` and drops privileges via `su-exec`.
 
-### Division of Work (Deployment & Verification)
+### Public Demo Safeguards
 
-- **Manual (Developer)**: Authorized the Railway GitHub App exclusively for the `NoteSpace` repository, configured the Railway service, persistent volume (`/app/data`), environment variables, and HTTPS domain (port `8080`) manually through the Railway dashboard, and manually verified live end-to-end functionality and SQLite note persistence across a redeployment.
-- **AI-Assisted**: Audited the codebase to ensure no local databases or credentials were tracked, initialized and published the public GitHub repository, identified the Railway non-root volume permission constraint, provided the Railway configuration guide, ran the local automated test suite, and updated documentation.
+- **Abuse & Payload Limits**: In-memory per-IP rate limiting (`429 RATE_LIMIT_EXCEEDED` with `Retry-After` and `X-RateLimit-*` headers), `MAX_NOTES` cap (`200`), `256kb` JSON body limit, `200`-char title cap, `100,000`-char content cap, and parameterized SQLite queries.
+- **Security Headers & Graceful Shutdown**: Disables `x-powered-by`, sends strict `Content-Security-Policy` (`script-src 'self'` via external `theme-init.js`), `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy`, `Permissions-Policy`, `COOP`, and conditional `HSTS` over HTTPS; checkpoints SQLite WAL (`PRAGMA wal_checkpoint(TRUNCATE)`) on `SIGINT`/`SIGTERM`.
+
+### Deployment & Verification Scope
+
+- **Manual (Developer)**: Authorised Railway solely for `Cjayyy05/NoteSpace`, configured the Railway service, persistent volume (`/app/data`), environment variables, and HTTPS domain (port `8080`) manually in the Railway dashboard, and manually verified live features and SQLite persistence across a redeployment.
+- **AI-Assisted**: Audited repository hygiene (no local DBs or credentials committed), published the GitHub repo, identified the Railway volume permission issue, provided setup guidance, ran the automated test suite, and updated documentation.
 
 ## Testing & Verification
 
-All automated tests run against isolated in-memory (`:memory:`) or temporary SQLite databases and never touch local development data:
+Run the full test suite with `npm test` (**22 / 22 passed**):
 
-- **Backend Integration Suite (`npm run test:server` — `node --test`)**: **9 / 9 passed**
-  - `/api/health` and security headers (`x-powered-by` disabled, CSP, `X-Frame-Options`, `X-Content-Type-Options`)
-  - Full CRUD lifecycle with whitespace preservation, input validation (`400`), invalid JSON/IDs, and `404` handling
-  - SQLite persistence across server restarts and idempotent legacy schema migration (`is_pinned`)
-  - Pinning without modifying `updatedAt`, note duplication with `200`-character title capping
-  - `MAX_NOTES` workspace cap, per-IP write rate limiting with `TRUST_PROXY`, and dot-prefixed SPA `res.sendFile` safety
-- **Frontend Unit & Component Suite (`npm run test:client` — `vitest`)**: **13 / 13 passed** across 3 test files
-  - `exportNote.test.js` (3): cross-OS filename sanitization (including Windows reserved names), plain-text formatting, Blob download cleanup
-  - `useNotes.test.js` (6): pinned-first sorting, instant search, empty-title validation, seamless `_clientKey`/`sheetKey` draft-to-saved handoff, pinning with unsaved edits, unsaved-changes guard, duplication, and reduced-motion deletion
-  - `components.test.js` (4): single right-hand pin button on pinned cards, unified **All Notes** sidebar rendering, `ConfirmDialog` confirm/cancel/`Escape`, and `useTheme` + `ThemeToggle` persistence
-- **Live Production Verification**: Verified live HTTPS deployment at [`/api/health`](https://notespace-production-f020d320.up.railway.app/api/health) (`200 OK`, `database: "connected"`), full interactive UI features, and SQLite note persistence across a Railway redeployment.
-
-## Known Limitations
-
-- **Shared Public Workspace**: NoteSpace intentionally omits user authentication for frictionless demo evaluation. Every visitor shares the same public workspace, so it is not intended for private or sensitive notes.
-- **Single-Instance SQLite**: Because SQLite writes to an attached block volume, the service must run as a single replica rather than horizontally scaled instances.
-- **In-Memory Rate Limiter**: Per-IP rate-limit counters are stored in process memory and reset whenever the container restarts or redeploys.
-- **Plain-Text Scope**: Notes are intentionally plain text only (no Markdown preview, rich-text formatting, file attachments, or nested folders).
-- **Railway Runtime UID Workaround**: Local Docker / Docker Compose runs as non-root `USER node`, whereas the Railway deployment sets `RAILWAY_RUN_UID=0` as a root runtime workaround to write to Railway's root-mounted `/app/data` volume without modifying the `Dockerfile`.
+- **Backend Integration (`npm run test:server` — `node --test`)**: **9 / 9 passed**
+  - Uses **isolated SQLite databases** (`:memory:` and temporary files in `os.tmpdir()`) so tests never modify or depend on local development data.
+  - Covers `/api/health` + security headers, full CRUD with whitespace preservation, `400`/`404` validation, persistence across server restarts, legacy `is_pinned` schema migration, pinning without altering `updatedAt`, duplication with 200-char title capping, `MAX_NOTES` enforcement, per-IP write rate limiting with `TRUST_PROXY`, and dot-prefixed SPA `res.sendFile` safety.
+- **Frontend Unit & Component (`npm run test:client` — `vitest`)**: **13 / 13 passed** across 3 files
+  - `exportNote.test.js` (3): cross-OS filename sanitization (including Windows reserved names), `.txt` formatting, Blob cleanup.
+  - `useNotes.test.js` (6): pinned-first sorting, search, empty-title validation, seamless `_clientKey`/`sheetKey` draft-to-saved handoff, pinning with unsaved edits, unsaved-changes guard, duplication, and reduced-motion deletion.
+  - `components.test.js` (4): single pin button on pinned cards, unified **All Notes** rendering, `ConfirmDialog` confirm/cancel/`Escape`, and theme persistence.
+- **Live Verification**: Confirmed `200 OK` on [`/api/health`](https://notespace-production-f020d320.up.railway.app/api/health) (`database: "connected"`), interactive UI flows, and SQLite note persistence across a Railway redeployment.
 
 ## Development Process
 
-NoteSpace was built iteratively with AI assistance paired with manual design review, manual testing, and manual production deployment (detailed phase logs are in [`DEV_NOTES.md`](./DEV_NOTES.md)). Below are three genuine examples from our development conversations:
+NoteSpace was developed iteratively with AI assistance guided by hands-on engineering decisions, manual UI/UX testing, and manual production deployment (full phase notes are in [`DEV_NOTES.md`](./DEV_NOTES.md)). Below are three representative examples from our development conversations:
 
-### 1. Paper-Inspired Visual Design & Tactile Animations
-
-- **Actual Prompt**:
-  > "I've tried the application and like the split-pane layout, but the interface feels a little plain and generic. Use the Impeccable design skill to refine the existing interface. [...] Make the sidebar collapsible with a smooth transition. Replace the existing top-left icon with the attached monochrome logo. Remove the \"Personal Workspace\" wording and keep only the NoteSpace name. [...] Add light and dark mode. When creating a note, animate it like a fresh sheet of paper sliding into the workspace. When deleting a note, show an animated confirmation pop-up. Once confirmed and successfully deleted, use a paper-tearing or crumpling animation. [...] I want NoteSpace to have a minimal, premium, paper-inspired identity rather than looking like a generic CRUD application. Keep the animations natural and responsive without making the application feel slow. Respect reduced-motion preferences and make sure the design works well on desktop and mobile."
-- **AI Output**: Created an OKLCH Light ("warm archival paper") and Dark ("obsidian folio") palette in `client/src/style.css`, paired `Newsreader`, `Plus Jakarta Sans`, and `JetBrains Mono`, and implemented `BrandLogo.vue`, `PaperButton.vue`, `ThemeToggle.vue`, `PaperTearEffect.vue`, `client/src/styles/animations.css`, and a `prefers-reduced-motion` guard in `useNotes.js`.
-- **Modifications & Verification**: Browser verification caught two issues: (1) a stale Vite CSS graph after installing `tw-animate-css` (resolved by restarting the dev server and confirming live compiled keyframes/tokens), and (2) `PaperButton`'s internal `inline-flex` overriding `hidden` / `md:hidden` on mobile `390×844` (fixed by wrapping responsive-only controls in explicit visibility containers in `AppSidebar.vue` and `NoteEditor.vue`). Re-verified on desktop (`1280×800`) and mobile (`390×844`) in Light and Dark modes with zero console errors or horizontal overflow.
-- **Reasoning**: Delivered a distinctive, tactile writing interface without introducing heavy UI libraries, while keeping motion subtle, fast, and accessible for users who prefer reduced motion.
-
-### 2. Sidebar Design Feedback & Subsequent Refinements
+### 1. Production Readiness, Abuse Protection & Persistent Docker Setup
 
 - **Actual Prompt**:
-  > "I've tried the new features, but I feel the sidebar looks a little cluttered. Merge the Pinned and Notes sections into a single All Notes list. Keep pinned notes at the top and use a small pin icon to distinguish them. Give every note a consistent card design, similar to the current selected note card. When a note is selected, use a clearly distinguishable background and border colour so users can immediately identify which note is active. Add subtle hover effects and smooth selection transitions. Keep the spacing consistent and ensure the selected state is clearly visible in both light and dark mode."
-- **AI Output**: Merged the two sections into a single **All Notes** `<TransitionGroup name="note-list">` (`visibleNotesOrdered`, keeping pinned notes sorted at the top), introduced consistent `.note-card` surfaces with `8px` spacing and dedicated OKLCH active-card tokens (`--card-bg`, `--card-active-bg`, `--card-active-border`, plus a left ink bar), and following subsequent feedback removed a redundant inline pin icon, fixed the pin button at the rightmost edge, and truncated card titles/previews to a single line with ellipsis.
-- **Modifications & Verification**: Verified uniform spacing, active contrast, and pinned-first ordering in Light and Dark modes across desktop and mobile viewports, and added component tests in `client/tests/components.test.js` covering unified **All Notes** rendering and single pin-icon display.
-- **Reasoning**: Consolidating into one `<TransitionGroup>` reduced visual clutter and allowed Vue's FLIP `.note-list-move` transition to glide cards smoothly when pinning or unpinning, while stronger active-card contrast and uniform card heights improved scanability.
+  > "Add Docker and Docker Compose support with persistent SQLite storage. Make sure the application is easy to run locally and that the database survives container restarts. Prepare the production configuration and check for dependency vulnerabilities, exposed secrets and unnecessary files. Since this will be a public assessment demo, consider basic protection against abuse without introducing unnecessary authentication or complexity. Test the Docker setup and recommend a reliable, affordable hosting platform that supports persistent SQLite storage."
+- **AI Output**: Built a 3-stage Alpine `Dockerfile` (`node:22-alpine`, non-root `USER node`, `/api/health` `HEALTHCHECK`), `docker-compose.yml` with a named volume at `/app/data`, `.dockerignore`, and `.env.example`. Added dependency-free per-IP rate limiting (`server/src/middleware/rateLimit.js`), a `MAX_NOTES` workspace cap, strict CSP (extracting `client/public/theme-init.js`), HTTP timeouts, and `PRAGMA wal_checkpoint(TRUNCATE)` on graceful shutdown.
+- **Modifications & Verification**: Audited `npm audit` (0 runtime vulnerabilities) and repo hygiene, verified persistence across `docker compose restart` and full container recreation (`down` / `up`), and caught a dot-directory `res.sendFile` failure in `server/src/app.js` (fixed with `{ root: clientDistDir }` and covered in `server/tests/notes.api.test.js`, **9 / 9 passed**). In live deployment, I manually configured Railway with a `/app/data` volume and verified persistence across a redeployment, using `RAILWAY_RUN_UID=0` to resolve Railway's root-mounted volume permissions without altering the `Dockerfile`.
+- **Technical Reasoning**: Containerising with a persistent volume kept SQLite durable across rebuilds while avoiding external database overhead. Lightweight rate limiting and note caps mitigated public-demo abuse without adding authentication friction, and isolating production hardening from the core schema kept the backend simple to maintain.
 
-### 3. Card-Jumping Rendering Bug Discovered During Manual Testing
+### 2. Frontend Engineering, Reusable Components & Accessible Motion
+
+- **Actual Prompt**:
+  > "When creating a note, animate it like a fresh sheet of paper sliding into the workspace. When deleting a note, show an animated confirmation pop-up. Once confirmed and successfully deleted, use a paper-tearing or crumpling animation. Make buttons feel responsive through subtle hover, press and click animations. Add smooth transitions when switching notes, opening dialogs and displaying notifications. Make good use of reusable Vue components, Vue transitions and CSS animation libraries where appropriate. Keep the animations natural and responsive without making the application feel slow. Respect reduced-motion preferences and make sure the design works well on desktop and mobile."
+- **AI Output**: Structured reusable presentation and motion primitives (`PaperButton.vue`, `ThemeToggle.vue`, `ConfirmDialog.vue`, `PaperTearEffect.vue`, and `client/src/styles/animations.css`) atop an OKLCH Light/Dark token system, pairing Vue `<Transition>` / `<TransitionGroup>` with `tw-animate-css` and both CSS and JS `prefers-reduced-motion` guards.
+- **Modifications & Verification**: Desktop (`1280×800`) and mobile (`390×844`) testing caught `PaperButton`'s internal `inline-flex` overriding `hidden`/`md:hidden` on mobile (fixed with explicit responsive wrapper containers) and a stacking-context overlap between the editor dropdown and `.paper-enter-create` (fixed with `relative z-20` on the header). Later manual UX reviews also streamlined the sidebar into a unified **All Notes** list with consistent card heights and touch-accessible actions, verified in `client/tests/components.test.js` (**4 / 4 passed**).
+- **Technical Reasoning**: Encapsulating tactile feedback and transitions into small reusable Vue components kept styling consistent without adopting a heavy UI library, while gating the 470 ms paper-tear animation behind `prefers-reduced-motion` preserved speed and accessibility.
+
+### 3. Root-Cause Debugging of the Sidebar Card-Jumping Issue
 
 - **Actual Prompt**:
   > "When I create a new note, enter some content and save it, the newly created card in the sidebar briefly jumps down by one card position before moving back up. Investigate and fix this rendering issue so the transition from an unsaved draft to a saved note feels seamless, without flickering or unnecessary movement. Check whether the jumping is caused by Vue's TransitionGroup, temporary draft IDs, reactive state updates or sorting behaviour. Fix the underlying cause rather than disabling the animations."
-- **AI Output**: Traced the root cause in `AppSidebar.vue` and `useNotes.js`: the unsaved draft card rendered inside a separate `<Transition name="note-switch">` outside the saved notes `<TransitionGroup>`, so on save the newly created `<NoteListItem>` mounted below the exiting draft card during its `130ms` leave transition (while `sheetKey` changed from `create-N` to `note-ID`, briefly remounting the editor sheet). Refactored the sidebar to model the active draft as a virtual item inside the same `<TransitionGroup>` (`sidebarItems`) with a stable `_clientKey` (`draft-N`) inherited by the saved note, preserved `sheetKey` across save, and added `position: absolute; left: 0; right: 0;` to `.note-list-leave-active`.
-- **Modifications & Verification**: Verified in the browser by sampling card `y` coordinates across 12 rapid intervals during save (confirming `0 px` vertical jump both at index 0 and below a pinned note) and added a regression test in `client/tests/useNotes.test.js` asserting stable `_clientKey` and `sheetKey` handoff on save.
-- **Reasoning**: Fixing key identity and transition ownership eliminated the underlying DOM churn and layout shift rather than masking the jump with CSS timing tweaks.
+- **AI Output**: Traced the bug to two separate transition trees: the unsaved draft card rendered in a standalone `<Transition name="note-switch">` outside the saved notes `<TransitionGroup>`, so on save the new `<NoteListItem>` mounted below the exiting draft during its `130ms` leave transition (while `sheetKey` changed from `create-N` to `note-ID`, briefly remounting the editor sheet). Refactored `useNotes.js` and `AppSidebar.vue` to model the active draft as a virtual item inside the same `<TransitionGroup>` (`sidebarItems`) with a stable `_clientKey` (`draft-N`) inherited by the saved note, preserved `sheetKey` across save, and added `position: absolute; left: 0; right: 0;` to `.note-list-leave-active`.
+- **Modifications & Verification**: Sampled card `y` coordinates across 12 rapid intervals during save in the browser (`0 px` vertical shift both at index 0 and below a pinned note) and added a regression test in `client/tests/useNotes.test.js` (**6 / 6 passed**) asserting stable `_clientKey` and `sheetKey` handoff on save.
+- **Technical Reasoning**: Solving key identity and transition ownership at the reactive state layer eliminated DOM churn and layout shift while preserving smooth FLIP list animations, and the automated regression test helps prevent regressions.
+
+## Known Limitations
+
+- **Shared Public Workspace**: Intentionally omits authentication for frictionless demo access; all visitors view and edit the same workspace.
+- **Single-Instance SQLite**: SQLite writes to an attached volume, so the deployment must run as a single container instance rather than multiple replicas.
+- **In-Memory Rate Limiter**: Per-IP counters live in process memory and reset on container restart or redeployment.
+- **Plain-Text Scope**: Intentionally plain text only (no Markdown rendering, rich text, attachments, or folders).
+- **Railway Root Runtime Trade-Off**: Local Docker / Docker Compose runs as non-root `USER node`, whereas Railway uses `RAILWAY_RUN_UID=0` to write to its root-mounted `/app/data` volume without modifying the `Dockerfile` (trading away non-root container isolation on Railway).
