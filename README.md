@@ -2,6 +2,12 @@
 
 NoteSpace is a clean, modern full-stack note management workspace built with **Vue 3**, **Vite**, **Tailwind CSS**, **Node.js**, **Express**, and **SQLite**.
 
+## Live Demo
+
+- **Production URL**: [https://notespace-production-f020d320.up.railway.app](https://notespace-production-f020d320.up.railway.app)
+- **Health Check**: [`/api/health`](https://notespace-production-f020d320.up.railway.app/api/health)
+- **Public Workspace Notice**: Deployed with a fresh SQLite database on a persistent Railway volume. No sign-in is required — all visitors share the same public demo workspace (protected by per-IP rate limiting and a `200`-note cap). Please do not store personal or sensitive information in the live demo.
+
 ## Features
 
 - **Minimal Paper-Inspired Workspace**: Editorial serif titles (`Newsreader`), warm archival paper Light Mode, warm obsidian-folio Dark Mode (with `localStorage` persistence), and monochrome NoteSpace branding + SVG favicon.
@@ -234,28 +240,77 @@ Because NoteSpace is designed as a frictionless public assessment demo without u
 - **Security Headers & CSP**: Disables `x-powered-by` and sends `Content-Security-Policy` (with `script-src 'self'` enabled by moving theme initialization to `client/public/theme-init.js`), `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`, `Permissions-Policy`, `Cross-Origin-Opener-Policy: same-origin`, and conditional `Strict-Transport-Security` over HTTPS.
 - **Container & Shutdown Hygiene**: Runs as non-root `USER node`, includes a built-in Docker `HEALTHCHECK` against `/api/health` (verifying SQLite connectivity), enforces production HTTP timeouts, and checkpoints the SQLite WAL (`PRAGMA wal_checkpoint(TRUNCATE)`) on graceful `SIGTERM`/`SIGINT` shutdown.
 
-## Recommended Hosting (Persistent SQLite)
+## Deploying on Railway (Production Setup)
 
-Because NoteSpace uses a single-file SQLite database, avoid serverless or ephemeral-filesystem platforms (where restarts wipe local files) and deploy as a **single container instance attached to a persistent block volume**:
+NoteSpace is deployed on **Railway** directly from the public GitHub repository (`Cjayyy05/NoteSpace`) using the existing multi-stage [`Dockerfile`](./Dockerfile) and an attached persistent volume for SQLite.
 
-1. **Fly.io (Recommended — Best Value & Docker-Native)**
-   - **Why**: Deploys directly from this repository's `Dockerfile`, provides automatic HTTPS and free shared IPv4/IPv6, supports attached persistent **Fly Volumes** (`$0.15/GB/month`) with daily snapshots (first 10 GB free), and bills compute per second.
-   - **Estimated cost**: ~**$2.50 – $4.50/month** (`shared-cpu-1x` with 256–512 MB RAM + 1–3 GB volume).
-   - **Key settings**: Mount a single volume at `/app/data`, keep `min_machines_running = 1` with **1 machine** (SQLite volumes attach to one machine), and set `DB_PATH=/app/data/notespace.sqlite` and `TRUST_PROXY=1`.
-2. **Railway (Great Alternative — Easiest GitHub Deploy)**
-   - **Why**: Zero-config GitHub + Dockerfile deployment with attached persistent volumes (`$0.15/GB/month`, up to 5 GB on Hobby) and automatic HTTPS.
-   - **Estimated cost**: **$5/month** Hobby plan (includes `$5` usage credit, which easily covers a lightweight Node + SQLite demo).
-   - **Key settings**: Attach a volume at `/app/data`, set `DB_PATH=/app/data/notespace.sqlite` and `TRUST_PROXY=1`.
-3. **Render (Predictable Flat-Rate Alternative)**
-   - **Why**: Simple Docker web service with managed Persistent Disks and automatic GitHub redeploys.
-   - **Estimated cost**: **$7/month** Starter instance (512 MB RAM) + persistent disk storage (`$0.25/GB/month`).
+### Configuration Summary
+
+1. **Repository & Build**: Create a Railway project from `Cjayyy05/NoteSpace` (Railway automatically detects the root `Dockerfile`) and keep **1 replica** (SQLite volumes attach to a single container instance).
+2. **Persistent Volume**: Attach a Railway Volume mounted at `/app/data` so `notespace.sqlite` (and its WAL sidecar files) persist across container restarts and redeployments.
+3. **Environment Variables**:
+   - `NODE_ENV=production`
+   - `DB_PATH=/app/data/notespace.sqlite`
+   - `TRUST_PROXY=1` (enables accurate client IP rate limiting and HTTPS `HSTS` behind Railway's reverse proxy)
+   - `RAILWAY_RUN_UID=0` (required for volume write permissions — see below)
+4. **Networking & Healthcheck**: Generate a public HTTPS domain targeting port `3001` and set the Healthcheck Path to `/api/health`.
+5. **Budget Safeguard**: Configure a Workspace Usage / Spending Limit in Railway Billing Settings (or rely on Trial credit caps).
+
+### SQLite Volume Permission Issue & Resolution
+
+- **Issue**: The existing `Dockerfile` switches to non-root `USER node` (UID `1000`) for container hardening, whereas Railway mounts persistent volumes owned by `root` (UID `0`). Without adjustment, the container cannot create or write `/app/data/notespace.sqlite` inside the mounted volume.
+- **Resolution**: Setting `RAILWAY_RUN_UID=0` in the Railway service's environment variables allows the runtime process to write to the root-mounted `/app/data` volume while keeping the existing `Dockerfile` unmodified for standard non-root local Docker and Docker Compose deployments.
+
+### Division of Work (Deployment & Verification)
+
+- **Manual (Developer)**: Authorized the Railway GitHub App exclusively for the `NoteSpace` repository, configured the Railway service, persistent volume (`/app/data`), environment variables, HTTPS domain, and spending limit manually through the Railway dashboard, and manually verified live end-to-end functionality and SQLite note persistence across a redeployment.
+- **AI-Assisted**: Audited the codebase to ensure no local databases or credentials were tracked, initialized and published the public GitHub repository, identified the Railway non-root volume permission constraint, provided the Railway configuration guide, ran the local automated test suite, and updated documentation.
+
+## Testing & Verification
+
+All automated tests run against isolated in-memory (`:memory:`) or temporary SQLite databases and never touch local development data:
+
+- **Backend Integration Suite (`npm run test:server` — `node --test`)**: **9 / 9 passed**
+  - `/api/health` and security headers (`x-powered-by` disabled, CSP, `X-Frame-Options`, `X-Content-Type-Options`)
+  - Full CRUD lifecycle with whitespace preservation, input validation (`400`), invalid JSON/IDs, and `404` handling
+  - SQLite persistence across server restarts and idempotent legacy schema migration (`is_pinned`)
+  - Pinning without modifying `updatedAt`, note duplication with `200`-character title capping
+  - `MAX_NOTES` workspace cap, per-IP write rate limiting with `TRUST_PROXY`, and dot-prefixed SPA `res.sendFile` safety
+- **Frontend Unit & Component Suite (`npm run test:client` — `vitest`)**: **13 / 13 passed** across 3 test files
+  - `exportNote.test.js` (3): cross-OS filename sanitization (including Windows reserved names), plain-text formatting, Blob download cleanup
+  - `useNotes.test.js` (6): pinned-first sorting, instant search, empty-title validation, seamless `_clientKey`/`sheetKey` draft-to-saved handoff, pinning with unsaved edits, unsaved-changes guard, duplication, and reduced-motion deletion
+  - `components.test.js` (4): single right-hand pin button on pinned cards, unified **All Notes** sidebar rendering, `ConfirmDialog` confirm/cancel/`Escape`, and `useTheme` + `ThemeToggle` persistence
+- **Live Production Verification**: Verified live HTTPS deployment at [`/api/health`](https://notespace-production-f020d320.up.railway.app/api/health) (`200 OK`, `database: "connected"`), full interactive UI features, and SQLite note persistence across a Railway redeployment.
+
+## Known Limitations
+
+- **Shared Public Workspace**: NoteSpace intentionally omits user authentication for frictionless demo evaluation. Every visitor shares the same public workspace, so it is not intended for private or sensitive notes.
+- **Single-Instance SQLite**: Because SQLite writes to an attached block volume, the service must run as a single replica rather than horizontally scaled instances.
+- **In-Memory Rate Limiter**: Per-IP rate-limit counters are stored in process memory and reset whenever the container restarts or redeploys.
+- **Plain-Text Scope**: Notes are intentionally plain text only (no Markdown preview, rich-text formatting, file attachments, or nested folders).
+- **Railway Runtime UID**: On Railway, `RAILWAY_RUN_UID=0` is used to write to the root-mounted `/app/data` volume without changing the `Dockerfile` (local Docker / Docker Compose runs as non-root `USER node`).
 
 ## Development Process
 
-NoteSpace was built iteratively with verification at every phase (detailed prompt-driven decisions, bugs caught, and fixes are logged in [`DEV_NOTES.md`](./DEV_NOTES.md)):
+NoteSpace was built iteratively with AI assistance paired with manual design review, manual testing, and manual production deployment (detailed phase logs are in [`DEV_NOTES.md`](./DEV_NOTES.md)). Below are three genuine examples from our development workflow:
 
-1. **Full-Stack Foundation**: Layered Express 5 + `node:sqlite` (WAL mode) API behind a testable `createApp()` factory paired with a responsive Vue 3 + Tailwind CSS v4 workspace.
-2. **Editorial Design & Tactile Motion**: Warm archival-paper Light Mode and obsidian-folio Dark Mode using OKLCH custom tokens, monochrome branding, collapsible sidebar, and reduced-motion-safe paper animations (fresh sheet creation & jagged paper-tear deletion).
-3. **Practical Note Management**: Instant title/content search (`Ctrl+K`), idempotent SQLite schema migration for pinning (`PATCH /api/notes/:id/pin`), sorting (`localStorage`), server-side duplication, and cross-OS `.txt` export.
-4. **Reliability, Accessibility & Automated Testing**: Eliminated sidebar card jump on save via unified virtual-draft key handoff, improved keyboard focus management, and added backend (`node:test`) and frontend (`vitest` + `@vue/test-utils`) suites.
-5. **Production Hardening & Dockerization**: Added dependency-free rate limiting, workspace note caps, strict CSP (extracting `theme-init.js`), SQLite WAL graceful checkpointing, multi-stage Alpine `Dockerfile`, and `docker-compose.yml` with persistent volume verification.
+### 1. Paper-Inspired Visual Design & Tactile Animations
+
+- **Prompt**: Requested transforming the initial generic slate/indigo CRUD layout into a calm, paper-inspired editorial workspace with Light and Dark modes, monochrome NoteSpace branding and SVG favicon, a collapsible sidebar, and tactile paper animations (fresh sheet slide-in on note creation, animated confirmation dialog and paper-tearing exit on deletion) with full reduced-motion support.
+- **AI Output**: Created an OKLCH Light ("warm archival paper") and Dark ("obsidian folio") palette in `client/src/style.css`, paired `Newsreader`, `Plus Jakarta Sans`, and `JetBrains Mono`, and implemented `BrandLogo.vue`, `PaperButton.vue`, `ThemeToggle.vue`, `PaperTearEffect.vue`, `client/src/styles/animations.css`, and a `prefers-reduced-motion` guard in `useNotes.js`.
+- **Modifications & Verification**: Browser verification caught two issues: (1) a stale Vite CSS graph after installing `tw-animate-css` (resolved by restarting the dev server and confirming live compiled keyframes/tokens), and (2) `PaperButton`'s internal `inline-flex` overriding `hidden` / `md:hidden` on mobile `390×844` (fixed by wrapping responsive-only controls in explicit visibility containers in `AppSidebar.vue` and `NoteEditor.vue`). Re-verified on desktop (`1280×800`) and mobile (`390×844`) in Light and Dark modes with zero console errors or horizontal overflow.
+- **Reasoning**: Delivered a distinctive, tactile writing interface without introducing heavy UI libraries, while keeping motion subtle, fast, and accessible for users who prefer reduced motion.
+
+### 2. Sidebar Design Feedback & Subsequent Refinements
+
+- **Prompt**: After reviewing the sidebar with separate `"Pinned"` and `"Notes"` sub-headers and dividers, provided design feedback that the split sections felt cluttered and fragmented, requesting a simpler unified list with cleaner card separation and clearer active-note contrast.
+- **AI Output**: Merged the two sections into a single **All Notes** `<TransitionGroup name="note-list">` (`visibleNotesOrdered`, keeping pinned notes sorted at the top), introduced consistent `.note-card` surfaces with `8px` spacing and dedicated OKLCH active-card tokens (`--card-bg`, `--card-active-bg`, `--card-active-border`, plus a left ink bar), and removed a redundant inline pin icon so pinned cards show a single right-hand pin control.
+- **Modifications & Verification**: Verified uniform spacing, active contrast, and pinned-first ordering in Light and Dark modes across desktop and mobile viewports, and added component tests in `client/tests/components.test.js` covering unified **All Notes** rendering and single pin-icon display.
+- **Reasoning**: Consolidating into one `<TransitionGroup>` reduced visual clutter and allowed Vue's FLIP `.note-list-move` transition to glide cards smoothly when pinning or unpinning, while stronger active-card contrast improved scanability.
+
+### 3. Card-Jumping Rendering Bug Discovered During Manual Testing
+
+- **Prompt**: Reported a rendering glitch discovered during manual testing: saving a newly created note caused its sidebar card to briefly jump down by one slot before snapping back into place.
+- **AI Output**: Traced the root cause in `AppSidebar.vue` and `useNotes.js`: the unsaved draft card rendered inside a separate `<Transition name="note-switch">` outside the saved notes `<TransitionGroup>`, so on save the newly created `<NoteListItem>` mounted below the exiting draft card during its `130ms` leave transition (while `sheetKey` changed from `create-N` to `note-ID`, briefly remounting the editor sheet). Refactored the sidebar to model the active draft as a virtual item inside the same `<TransitionGroup>` (`sidebarItems`) with a stable `_clientKey` (`draft-N`) inherited by the saved note, preserved `sheetKey` across save, and added `position: absolute; left: 0; right: 0;` to `.note-list-leave-active`.
+- **Modifications & Verification**: Verified in the browser by sampling card `y` coordinates across 12 rapid intervals during save (confirming `0 px` vertical jump both at index 0 and below a pinned note) and added a regression test in `client/tests/useNotes.test.js` asserting stable `_clientKey` and `sheetKey` handoff on save.
+- **Reasoning**: Fixing key identity and transition ownership eliminated the underlying DOM churn and layout shift rather than masking the jump with CSS timing tweaks.
